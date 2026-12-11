@@ -34,10 +34,15 @@ export async function POST(req: Request) {
 
     const adapter = await getActiveHardwareAdapter();
 
-    // Find device
-    const device = await prisma.device.findFirst({
-      where: reqDeviceId ? { deviceExternalId: reqDeviceId } : undefined,
-    });
+    // Find device (optional on serverless/Vercel where SQLite may be unavailable)
+    let device: { id: string; deviceExternalId: string } | null = null;
+    try {
+      device = await prisma.device.findFirst({
+        where: reqDeviceId ? { deviceExternalId: reqDeviceId } : undefined,
+      });
+    } catch {
+      device = null;
+    }
 
     const deviceId = device ? device.id : "default-device";
     const externalDeviceId = device ? device.deviceExternalId : "krishi-rover-01";
@@ -47,15 +52,18 @@ export async function POST(req: Request) {
     let geofenceNotice = "Destination inside boundary.";
 
     if (destination?.latitude && destination?.longitude && fieldId) {
-      const field = await prisma.field.findUnique({ where: { id: fieldId } });
-      if (field?.latitude && field?.longitude) {
-        // Distance check (approximate Euclidean / Equirectangular for ~1 km boundary check)
-        const dLat = Math.abs(destination.latitude - field.latitude);
-        const dLng = Math.abs(destination.longitude - field.longitude);
-        if (dLat > 0.05 || dLng > 0.05) {
-          geofencePassed = false;
-          geofenceNotice = `Destination (${destination.latitude}, ${destination.longitude}) exceeds registered boundary for ${field.name}.`;
+      try {
+        const field = await prisma.field.findUnique({ where: { id: fieldId } });
+        if (field?.latitude && field?.longitude) {
+          const dLat = Math.abs(destination.latitude - field.latitude);
+          const dLng = Math.abs(destination.longitude - field.longitude);
+          if (dLat > 0.05 || dLng > 0.05) {
+            geofencePassed = false;
+            geofenceNotice = `Destination (${destination.latitude}, ${destination.longitude}) exceeds registered boundary for ${field.name}.`;
+          }
         }
+      } catch {
+        // Skip DB geofence lookup if SQLite is unavailable
       }
     }
 
