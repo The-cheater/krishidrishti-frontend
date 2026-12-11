@@ -1,0 +1,41 @@
+{
+  "version": "1.0",
+  "detectionId": "det-20261130-leaf-04",
+  "fieldId": "field-north-orchard",
+  "samplingPointId": "sp-no-west-01",
+  "deviceId": "krishi-rover-01",
+  "timestamp": "2026-11-30T07:18:22.000Z",
+  "image": {
+    "pathOrUrl": "/uploads/leaves/leaf-20261130-04.jpg",
+    "format": "jpeg",
+    "widthPx": 1920,
+    "heightPx": 1080,
+    "source": "rover_camera"
+  },
+  "coordinates": {
+    "latitude": 37.77488,
+    "longitude": -122.4196
+  },
+  "analysis": {
+    "diseaseIdentified": true,
+    "diseaseName": "Early Blight",
+    "diseaseScientificName": "Alternaria solani",
+    "diseaseClass": "fungal",
+    "confidencePercent": 89.4,
+    "severity": "moderate",
+    "affectedAreaEstimatePercent": 14.5,
+    "symptomsObserved": [
+      "Concentric ring brown lesions on lower leaves",
+      "Yellowing chlorotic halo around primary spots"
+    ],
+    "recommendedTreatment": "Prune lower infected foliage to enhance airflow. Avoid overhead sprinkler irrigation.",
+    "organicRemedy": "Foliar spray with Copper Fungicide or Bacillus subtilis broth weekly in the evening.",
+    "chemicalRemedy": "Chlorothalonil or Mancozeb preventative application if wet weather persists.",
+    "preventativeMeasures": [
+      "Ensure proper plant spacing for air circulation",
+      "Sterilize pruning shears between rows"
+    ],
+    "modelVersion": "kd-leaf-resnet50-v3.0"
+  },
+  "isDemo": false
+}

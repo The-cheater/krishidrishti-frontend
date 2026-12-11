@@ -1,0 +1,33 @@
+{
+  "version": "1.0",
+  "readingId": "npk-sample-20261130-01",
+  "fieldId": "field-north-orchard",
+  "samplingPointId": "sp-no-central-03",
+  "deviceId": "krishi-rover-01",
+  "timestamp": "2026-11-30T07:22:45.000Z",
+  "coordinates": {
+    "latitude": 37.77508,
+    "longitude": -122.41912
+  },
+  "rawMeasurements": {
+    "nitrogenPpm": 42.0,
+    "phosphorusPpm": 28.5,
+    "potassiumPpm": 186.0,
+    "ph": 6.4,
+    "soilMoisturePercent": 58.2,
+    "soilTemperatureCelsius": 21.4,
+    "organicMatterPercent": 3.8
+  },
+  "predictions": {
+    "predictedNitrogenPpm": 44.5,
+    "predictedPhosphorusPpm": 30.0,
+    "predictedPotassiumPpm": 190.0,
+    "fertilizerRequired": false,
+    "recommendedFertilizerType": "None",
+    "recommendedAmountKgPerAcre": 0,
+    "modelConfidence": 0.93,
+    "modelVersion": "kd-soil-opt-v1.4",
+    "explanation": "Nitrogen, Phosphorus, and Potassium levels are balanced within optimal vegetative threshold for Tomatoes. Soil pH is in favorable range (6.0 - 6.8)."
+  },
+  "isDemo": false
+}

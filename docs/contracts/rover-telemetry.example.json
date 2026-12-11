@@ -1,0 +1,30 @@
+{
+  "version": "1.0",
+  "deviceId": "krishi-rover-01",
+  "timestamp": "2026-11-30T07:35:15.000Z",
+  "fieldId": "field-north-orchard",
+  "coordinates": {
+    "latitude": 37.774929,
+    "longitude": -122.419416,
+    "headingDegrees": 142.5,
+    "speedMps": 0.35,
+    "accuracyMeters": 0.8
+  },
+  "motors": {
+    "leftRpm": 45,
+    "rightRpm": 45,
+    "temperatureCelsius": 36.8
+  },
+  "safety": {
+    "obstacleDetected": false,
+    "obstacleDistanceCm": 210,
+    "geofenceBreached": false,
+    "emergencyStopTriggered": false
+  },
+  "battery": {
+    "percentage": 82,
+    "voltage": 12.38,
+    "currentAmperes": 1.45
+  },
+  "isDemo": false
+}

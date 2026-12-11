@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "DeviceRegistrationContract",
+  "version": "1.0",
+  "deviceId": "krishi-rover-01",
+  "hardwareSerial": "RPI4B-2024-KD-8891",
+  "deviceType": "rover",
+  "firmwareVersion": "v1.2.4-prod",
+  "supportedSensors": [
+    "npk_optical_probe",
+    "soil_moisture_capacitive",
+    "neo_6m_gps",
+    "sony_imx219_leaf_camera",
+    "dht22_env"
+  ],
+  "connectionMode": "lan",
+  "apiPort": 8000,
+  "lanIp": "192.168.1.100",
+  "macAddress": "B8:27:EB:A4:71:09",
+  "timestamp": "2026-11-30T07:30:00.000Z"
+}

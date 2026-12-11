@@ -1,0 +1,224 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ─── Farms ───
+model Farm {
+  id          String   @id @default(uuid())
+  name        String
+  location    String?
+  country     String?
+  state       String?
+  latitude    Float?
+  longitude   Float?
+  timezone    String   @default("UTC")
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  fields      Field[]
+  devices     Device[]
+  alerts      Alert[]
+}
+
+// ─── Fields ───
+model Field {
+  id              String   @id @default(uuid())
+  farmId          String
+  farm            Farm     @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  name            String
+  crop            String?
+  growthStage     String?
+  areaAcres       Float
+  soilType        String?
+  irrigationType  String?
+  boundaryGeoJSON String?  // GeoJSON polygon as text
+  latitude        Float?
+  longitude       Float?
+  status          String   @default("healthy") // healthy, needs_attention, critical
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  samplingPoints  SamplingPoint[]
+  npkReadings     NpkReading[]
+  irrigationReadings IrrigationReading[]
+  diseaseDetections DiseaseDetection[]
+  roverMissions   RoverMission[]
+}
+
+// ─── Sampling Points ───
+model SamplingPoint {
+  id          String   @id @default(uuid())
+  fieldId     String
+  field       Field    @relation(fields: [fieldId], references: [id], onDelete: Cascade)
+  label       String
+  latitude    Float
+  longitude   Float
+  description String?
+  createdAt   DateTime @default(now())
+  npkReadings NpkReading[]
+  irrigationReadings IrrigationReading[]
+  diseaseDetections  DiseaseDetection[]
+}
+
+// ─── NPK Readings ───
+model NpkReading {
+  id               String        @id @default(uuid())
+  fieldId          String
+  field            Field         @relation(fields: [fieldId], references: [id], onDelete: Cascade)
+  samplingPointId  String?
+  samplingPoint    SamplingPoint? @relation(fields: [samplingPointId], references: [id])
+  deviceId         String?
+  source           String        @default("sensor") // sensor, manual, demo
+  nitrogen         Float?        // ppm
+  phosphorus       Float?        // ppm
+  potassium        Float?        // ppm
+  ph               Float?
+  organicMatter    Float?        // percentage
+  soilMoisture     Float?        // percentage
+  soilTemperature  Float?        // celsius
+  // ML predictions (separate from raw)
+  predictedNitrogen   Float?
+  predictedPhosphorus Float?
+  predictedPotassium  Float?
+  fertilizerNeeded    Boolean?
+  fertilizerType      String?
+  fertilizerAmountKg  Float?
+  predictionConfidence Float?
+  predictionModelVersion String?
+  timestamp        DateTime @default(now())
+  isDemo           Boolean  @default(false)
+}
+
+// ─── Irrigation Readings ───
+model IrrigationReading {
+  id               String        @id @default(uuid())
+  fieldId          String
+  field            Field         @relation(fields: [fieldId], references: [id], onDelete: Cascade)
+  samplingPointId  String?
+  samplingPoint    SamplingPoint? @relation(fields: [samplingPointId], references: [id])
+  deviceId         String?
+  source           String        @default("sensor")
+  soilMoisture     Float         // percentage
+  temperature      Float?
+  humidity         Float?
+  irrigationNeeded Boolean?
+  // ML prediction
+  predictedIrrigationNeeded Boolean?
+  predictedOptimalMoisture  Float?
+  predictionConfidence      Float?
+  predictionModelVersion    String?
+  recommendation   String?
+  timestamp        DateTime @default(now())
+  isDemo           Boolean  @default(false)
+}
+
+// ─── Disease Detections ───
+model DiseaseDetection {
+  id               String        @id @default(uuid())
+  fieldId          String
+  field            Field         @relation(fields: [fieldId], references: [id], onDelete: Cascade)
+  samplingPointId  String?
+  samplingPoint    SamplingPoint? @relation(fields: [samplingPointId], references: [id])
+  deviceId         String?
+  source           String        @default("camera") // camera, upload, demo
+  imagePath        String?
+  imageMetadata    String?       // JSON: width, height, format, captureDevice
+  diseaseName      String?
+  diseaseClass     String?
+  confidence       Float?
+  severity         String?       // low, moderate, high, critical
+  affectedArea     Float?        // percentage
+  treatmentRecommendation String?
+  predictionModelVersion  String?
+  latitude         Float?
+  longitude        Float?
+  timestamp        DateTime @default(now())
+  isDemo           Boolean  @default(false)
+}
+
+// ─── Devices (Raspberry Pi / Rovers) ───
+model Device {
+  id               String   @id @default(uuid())
+  farmId           String
+  farm             Farm     @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  deviceExternalId String   @unique // hardware serial or assigned ID
+  name             String
+  type             String   @default("rover") // rover, sensor_station, camera
+  connectionMode   String   @default("lan") // lan, cloud, hybrid
+  apiBaseUrl       String?
+  mqttTopicPrefix  String?
+  status           String   @default("offline") // online, offline, error, demo
+  batteryLevel     Float?
+  firmwareVersion  String?
+  lastHeartbeat    DateTime?
+  lastLatitude     Float?
+  lastLongitude    Float?
+  registeredAt     DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+  roverMissions    RoverMission[]
+  roverCommands    RoverCommand[]
+}
+
+// ─── Rover Missions ───
+model RoverMission {
+  id           String   @id @default(uuid())
+  deviceId     String
+  device       Device   @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  fieldId      String
+  field        Field    @relation(fields: [fieldId], references: [id], onDelete: Cascade)
+  mode         String   @default("autonomous") // autonomous, manual
+  status       String   @default("pending") // pending, active, paused, completed, aborted, emergency_stopped
+  waypointsJson String? // JSON array of {lat, lng, label, order}
+  startedAt    DateTime?
+  completedAt  DateTime?
+  createdAt    DateTime @default(now())
+  commands     RoverCommand[]
+}
+
+// ─── Rover Commands ───
+model RoverCommand {
+  id            String   @id @default(uuid())
+  deviceId      String
+  device        Device   @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  missionId     String?
+  mission       RoverMission? @relation(fields: [missionId], references: [id])
+  commandType   String   // start, pause, resume, stop, emergency_stop, navigate, waypoint_add, manual_move
+  payload       String?  // JSON command-specific data
+  status        String   @default("pending") // pending, sent, acknowledged, executed, failed, expired
+  sentAt        DateTime?
+  acknowledgedAt DateTime?
+  executedAt    DateTime?
+  expiresAt     DateTime?
+  errorMessage  String?
+  createdAt     DateTime @default(now())
+}
+
+// ─── Alerts ───
+model Alert {
+  id          String   @id @default(uuid())
+  farmId      String
+  farm        Farm     @relation(fields: [farmId], references: [id], onDelete: Cascade)
+  fieldId     String?
+  deviceId    String?
+  type        String   // irrigation, disease, npk, rover, connection, system
+  severity    String   @default("info") // info, warning, critical
+  title       String
+  message     String
+  isRead      Boolean  @default(false)
+  isDismissed Boolean  @default(false)
+  isDemo      Boolean  @default(false)
+  metadata    String?  // JSON
+  createdAt   DateTime @default(now())
+}
+
+// ─── Integration Config ───
+model IntegrationConfig {
+  id          String   @id @default(uuid())
+  key         String   @unique
+  value       String
+  encrypted   Boolean  @default(false)
+  updatedAt   DateTime @updatedAt
+}

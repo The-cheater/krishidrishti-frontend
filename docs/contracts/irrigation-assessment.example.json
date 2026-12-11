@@ -1,0 +1,23 @@
+{
+  "version": "1.0",
+  "readingId": "irrig-sample-20261130-08",
+  "fieldId": "field-east-meadow",
+  "samplingPointId": "sp-em-south-02",
+  "deviceId": "krishi-rover-01",
+  "timestamp": "2026-11-30T07:25:00.000Z",
+  "rawMeasurements": {
+    "soilMoisturePercent": 32.4,
+    "ambientTemperatureCelsius": 28.2,
+    "ambientHumidityPercent": 48.0
+  },
+  "predictions": {
+    "irrigationRequired": true,
+    "optimalMoisturePercent": 50.0,
+    "estimatedWaterNeededLitersPerAcre": 3500,
+    "recommendedCycleMinutes": 45,
+    "modelConfidence": 0.91,
+    "modelVersion": "kd-irrig-lstm-v2.1",
+    "reasoning": "Soil moisture at 32.4% is significantly beneath the 40% minimum threshold for Wheat vegetative stage under warm ambient conditions (28.2°C). Drip cycle of 45 minutes recommended before noon."
+  },
+  "isDemo": false
+}

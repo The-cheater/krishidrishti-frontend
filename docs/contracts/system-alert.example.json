@@ -1,0 +1,15 @@
+{
+  "version": "1.0",
+  "alertId": "alt-20261130-01",
+  "farmId": "farm-meadowbrook",
+  "fieldId": "field-east-meadow",
+  "deviceId": "krishi-rover-01",
+  "timestamp": "2026-11-30T07:25:05.000Z",
+  "category": "irrigation",
+  "severity": "warning",
+  "title": "East Meadow Soil Moisture Low (32%)",
+  "message": "Capacitive moisture probe recorded 32.4% at sampling point SP-02, which is below 40% threshold for Wheat.",
+  "actionRequired": "Schedule irrigation cycle within 3 hours.",
+  "isRead": false,
+  "isDemo": false
+}

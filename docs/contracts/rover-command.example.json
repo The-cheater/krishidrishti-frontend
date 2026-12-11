@@ -1,0 +1,28 @@
+{
+  "version": "1.0",
+  "commandId": "cmd-20261130-9941",
+  "deviceId": "krishi-rover-01",
+  "missionId": "mission-no-01-patrol",
+  "commandType": "NAVIGATE_WAYPOINT",
+  "payload": {
+    "destination": {
+      "latitude": 37.775102,
+      "longitude": -122.419055,
+      "label": "Waypoint 4 - Central Sampling Station"
+    },
+    "geofence": {
+      "fieldId": "field-north-orchard",
+      "boundaryCoordinates": [
+        [-122.4201, 37.7755],
+        [-122.4185, 37.7753],
+        [-122.4182, 37.7742],
+        [-122.4198, 37.7741],
+        [-122.4201, 37.7755]
+      ]
+    }
+  },
+  "issuedAt": "2026-11-30T07:35:10.000Z",
+  "expiresAt": "2026-11-30T07:45:10.000Z",
+  "executionDisabled": false,
+  "status": "SENT"
+}

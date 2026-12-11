@@ -1,0 +1,27 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "fieldId": "field-north-orchard",
+        "name": "North Orchard",
+        "crop": "Tomatoes · Flowering",
+        "areaAcres": 4.2,
+        "soilType": "Loamy"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [-122.4201, 37.7755],
+            [-122.4185, 37.7753],
+            [-122.4182, 37.7742],
+            [-122.4198, 37.7741],
+            [-122.4201, 37.7755]
+          ]
+        ]
+      }
+    }
+  ]
+}

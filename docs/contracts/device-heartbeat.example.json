@@ -1,0 +1,20 @@
+{
+  "version": "1.0",
+  "deviceId": "krishi-rover-01",
+  "timestamp": "2026-11-30T07:35:12.000Z",
+  "uptimeSeconds": 14280,
+  "batteryPercentage": 82,
+  "batteryVoltage": 12.4,
+  "wifiRssi": -58,
+  "cpuTemperatureCelsius": 48.2,
+  "status": "patrolling",
+  "currentCoordinates": {
+    "latitude": 37.77492,
+    "longitude": -122.41941,
+    "altitudeMeters": 42.5,
+    "accuracyMeters": 1.2
+  },
+  "activeMissionId": "mission-no-01-patrol",
+  "activeErrors": [],
+  "isDemo": false
+}
