@@ -6,6 +6,7 @@ interface Props {
   label: string;
   size?: number;
   accentColor?: string;
+  autoCenter?: boolean;
   onMove: (x: number, y: number) => void; // x: -1..1 (right+), y: -1..1 (up/forward+)
   onRelease?: () => void;
 }
@@ -14,6 +15,7 @@ export default function VirtualJoystick({
   label,
   size = 150,
   accentColor = "#ff6b6b",
+  autoCenter = true,
   onMove,
   onRelease,
 }: Props) {
@@ -40,7 +42,7 @@ export default function VirtualJoystick({
     setKnob({ x: dx, y: dy });
 
     const now = Date.now();
-    if (force || now - lastSentRef.current >= 140) {
+    if (force || now - lastSentRef.current >= 80) {
       lastSentRef.current = now;
       const nx = Number((dx / maxRadius).toFixed(2));
       const ny = Number((-dy / maxRadius).toFixed(2)); // up = +1
@@ -51,7 +53,9 @@ export default function VirtualJoystick({
   const handleRelease = () => {
     if (!dragging) return;
     setDragging(false);
-    setKnob({ x: 0, y: 0 });
+    if (autoCenter) {
+      setKnob({ x: 0, y: 0 });
+    }
     onRelease?.();
   };
 

@@ -26,15 +26,20 @@ export default function RoverControlView({ t, onNotify, farmFields }: Props) {
   const [acknowledged, setAcknowledged] = useState(false);
 
   // Live state from backend API
-  const [connectionState, setConnectionState] = useState<string>("DEMO_MODE");
-  const [battery, setBattery] = useState<number>(82);
-  const [destination, setDestination] = useState<string>(farmFields[0]?.name || "North Paddy Plot");
-  const [adapterName, setAdapterName] = useState<string>("Simulated Demo Provider");
-  const [isDemo, setIsDemo] = useState<boolean>(true);
+  const [connectionState, setConnectionState] = useState<string>("CONNECTING");
+  const [battery, setBattery] = useState<number>(0);
+  const [destination, setDestination] = useState<string>(farmFields[0]?.name || "My Paddy Field");
+  const [adapterName, setAdapterName] = useState<string>("KrishiDrishti Rover");
+  const [isDemo, setIsDemo] = useState<boolean>(false);
   const [adapterId, setAdapterId] = useState<string | null>(null);
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
+  const [gpsFix, setGpsFix] = useState<boolean>(false);
   const [headingDeg, setHeadingDeg] = useState<number>(0);
   const [checkpoints, setCheckpoints] = useState<MapCheckpoint[]>([]);
+  const [pathRecording, setPathRecording] = useState<boolean>(false);
+  const [pathReplaying, setPathReplaying] = useState<boolean>(false);
+  const [savedPaths, setSavedPaths] = useState<Array<{ path_id: string; name: string; point_count: number; points: MapCheckpoint[] }>>([]);
+  const [selectedPathId, setSelectedPathId] = useState<string>("");
   const [cameraServo, setCameraServo] = useState<number>(90);
   const [sensorServo, setSensorServo] = useState<number>(90);
   const [camTick, setCamTick] = useState<number>(0);
@@ -55,6 +60,20 @@ export default function RoverControlView({ t, onNotify, farmFields }: Props) {
     modelLoaded: boolean;
   } | null>(null);
   const [detectingLeaf, setDetectingLeaf] = useState(false);
+
+  useEffect(() => {
+    fetch("/api/rover/path")
+      .then((r) => r.json())
+      .then((j) => {
+        if (j.success && Array.isArray(j.paths)) {
+          setSavedPaths(j.paths);
+          if (j.paths.length > 0 && !selectedPathId) {
+            setSelectedPathId(j.paths[0].path_id);
+          }
+        }
+      })
+      .catch(() => {});
+  }, [selectedPathId]);
 
   useEffect(() => {
     const tmr = setInterval(() => setCamTick((n) => n + 1), 700);
@@ -102,12 +121,21 @@ export default function RoverControlView({ t, onNotify, farmFields }: Props) {
             typeof json.telemetry?.coordinates?.latitude === "number" &&
             typeof json.telemetry?.coordinates?.longitude === "number"
           ) {
-            setCoords({
-              lat: json.telemetry.coordinates.latitude,
-              lng: json.telemetry.coordinates.longitude,
-            });
+            const lat = json.telemetry.coordinates.latitude;
+            const lng = json.telemetry.coordinates.longitude;
+            const hasFix = Boolean(json.telemetry?.gpsFix) || (lat !== 0 && lng !== 0);
+            setGpsFix(hasFix);
+            if (hasFix) {
+              setCoords({ lat, lng });
+            }
             if (typeof json.telemetry.coordinates.headingDegrees === "number") {
               setHeadingDeg(json.telemetry.coordinates.headingDegrees);
+            }
+            if (typeof json.telemetry?.pathRecording === "boolean") {
+              setPathRecording(json.telemetry.pathRecording);
+            }
+            if (typeof json.telemetry?.pathReplaying === "boolean") {
+              setPathReplaying(json.telemetry.pathReplaying);
             }
           } else if (
             typeof json.telemetry?.latitude === "number" &&
@@ -153,7 +181,11 @@ export default function RoverControlView({ t, onNotify, farmFields }: Props) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           commandType,
-          destination: { latitude: 10.7867, longitude: 76.6548, label: destination },
+          destination: {
+            latitude: coords?.lat ?? 8.5241,
+            longitude: coords?.lng ?? 76.9366,
+            label: destination,
+          },
           ...payload,
         }),
       });
@@ -207,20 +239,13 @@ export default function RoverControlView({ t, onNotify, farmFields }: Props) {
     if (connectionState === "CONNECTED") {
       return (
         <span className="status-pill connected" style={{ padding: "8px 11px" }}>
-          <Wifi size={11} /> {t.connected} ({adapterName})
-        </span>
-      );
-    }
-    if (connectionState === "DEMO_MODE") {
-      return (
-        <span className="status-pill demo" style={{ padding: "8px 11px" }}>
-          <Radio size={11} /> {t.demoBadge} · {t.roverDemoLockedBadge}
+          <Wifi size={11} /> {t.connected}
         </span>
       );
     }
     return (
       <span className="status-pill offline" style={{ padding: "8px 11px" }}>
-        <CloudOff size={11} /> {connectionState}
+        <CloudOff size={11} /> {connectionState === "CONNECTING" ? "Connecting..." : "Rover Offline"}
       </span>
     );
   };
@@ -431,8 +456,10 @@ export default function RoverControlView({ t, onNotify, farmFields }: Props) {
           <div>
             <h2 className="card-title">{t.roverTitle} · GPS & Compass</h2>
             <p className="card-subtitle">
-              {coords ? `${coords.lat.toFixed(6)}, ${coords.lng.toFixed(6)}` : "Waiting for GPS fix"} ·{" "}
-              <strong>{Math.round(headingDeg)}°</strong> · Tap map to add checkpoints ({checkpoints.length})
+              {gpsFix && coords
+                ? `GPS Fix: ${coords.lat.toFixed(6)}, ${coords.lng.toFixed(6)}`
+                : "No GPS satellite fix yet (Default: Trivandrum)"}{" "}
+              · <strong>{Math.round(headingDeg)}°</strong> · Tap map for checkpoints ({checkpoints.length})
             </p>
           </div>
           <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
@@ -482,8 +509,108 @@ export default function RoverControlView({ t, onNotify, farmFields }: Props) {
           headingDegrees={headingDeg}
           label={destination}
           checkpoints={checkpoints}
+          pathPoints={savedPaths.find((p) => p.path_id === selectedPathId)?.points || []}
           onAddCheckpoint={(cp) => setCheckpoints((prev) => [...prev, cp])}
         />
+
+        {/* Teach & Repeat Path Memory */}
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 12, alignItems: "center" }}>
+          {!pathRecording ? (
+            <button
+              className="button-secondary"
+              style={{ padding: "8px 12px", fontSize: 11 }}
+              onClick={async () => {
+                const res = await fetch("/api/rover/path", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ action: "start_record" }),
+                });
+                const j = await res.json();
+                if (j.success) {
+                  setPathRecording(true);
+                  onNotify("Recording rover path... Drive manually to teach the land route.");
+                }
+              }}
+            >
+              Record Path
+            </button>
+          ) : (
+            <button
+              className="button-primary"
+              style={{ padding: "8px 12px", fontSize: 11 }}
+              onClick={async () => {
+                const res = await fetch("/api/rover/path", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ action: "stop_record", name: `${destination} (${savedPaths.length + 1})` }),
+                });
+                const j = await res.json();
+                setPathRecording(false);
+                if (j.success && j.path) {
+                  setSavedPaths((prev) => [j.path, ...prev]);
+                  setSelectedPathId(j.path.path_id);
+                  onNotify(`Saved path "${j.path.name}" (${j.path.point_count} steps).`);
+                }
+              }}
+            >
+              Stop & Save Path
+            </button>
+          )}
+
+          {savedPaths.length > 0 && (
+            <>
+              <select
+                className="form-control"
+                style={{ width: "auto", minWidth: 160, padding: "6px 10px", fontSize: 11 }}
+                value={selectedPathId}
+                onChange={(e) => setSelectedPathId(e.target.value)}
+              >
+                {savedPaths.map((p) => (
+                  <option key={p.path_id} value={p.path_id}>
+                    {p.name} ({p.point_count} pts)
+                  </option>
+                ))}
+              </select>
+
+              {!pathReplaying ? (
+                <button
+                  className="button-primary"
+                  style={{ padding: "8px 12px", fontSize: 11 }}
+                  onClick={async () => {
+                    const res = await fetch("/api/rover/path", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ action: "replay", path_id: selectedPathId }),
+                    });
+                    const j = await res.json();
+                    if (j.success) {
+                      setPathReplaying(true);
+                      onNotify("Replaying memorized path autonomously.");
+                    }
+                  }}
+                >
+                  Replay Path (Auto)
+                </button>
+              ) : (
+                <button
+                  className="button-secondary button-danger"
+                  style={{ padding: "8px 12px", fontSize: 11 }}
+                  onClick={async () => {
+                    await fetch("/api/rover/path", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ action: "stop_replay" }),
+                    });
+                    setPathReplaying(false);
+                    onNotify("Stopped path replay.");
+                  }}
+                >
+                  Stop Replay
+                </button>
+              )}
+            </>
+          )}
+        </div>
       </section>
 
       {/* Remote Drive (F/B/L/R) & Servo Arm Control — Always visible for easy access */}
@@ -504,61 +631,63 @@ export default function RoverControlView({ t, onNotify, farmFields }: Props) {
             alignItems: "start",
           }}
         >
-          {/* F / B / L / R Normal Buttons */}
-          <div style={{ background: "#faf7f4", borderRadius: 14, padding: 14 }}>
+          {/* Circular D-Pad (F / B / L / R) */}
+          <div style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: 14 }}>
             <div
               style={{
+                width: 196,
+                height: 196,
+                borderRadius: "50%",
+                background: "#1b1b1d",
+                border: "2px solid #2e2e32",
+                boxShadow: "inset 0 2px 10px rgba(0,0,0,0.6)",
                 display: "grid",
                 gridTemplateColumns: "repeat(3, 1fr)",
-                gap: 8,
-                maxWidth: 260,
-                margin: "0 auto",
+                gridTemplateRows: "repeat(3, 1fr)",
+                padding: 14,
+                gap: 6,
+                placeItems: "center",
               }}
             >
               <div />
               <button
-                className="button-secondary"
+                title={t.roverMoveForward}
                 onClick={() => sendCommand("MANUAL_MOVE", { manualVector: { forward: 1, steer: 0 } })}
-                style={{ padding: "12px 8px", display: "flex", flexDirection: "column", alignItems: "center", gap: 4 }}
+                style={{ width: 48, height: 48, borderRadius: 12, border: 0, background: "#2a2a2e", color: "#f5f5f5", display: "grid", placeItems: "center" }}
               >
-                <Navigation size={16} />
-                <span style={{ fontSize: 11 }}>{t.roverMoveForward}</span>
+                <span style={{ fontSize: 18, lineHeight: 1 }}>↑</span>
               </button>
               <div />
 
               <button
-                className="button-secondary"
+                title={t.roverMoveLeft}
                 onClick={() => sendCommand("MANUAL_MOVE", { manualVector: { forward: 0, steer: -1 } })}
-                style={{ padding: "12px 8px", display: "flex", flexDirection: "column", alignItems: "center", gap: 4 }}
+                style={{ width: 48, height: 48, borderRadius: 12, border: 0, background: "#2a2a2e", color: "#f5f5f5", display: "grid", placeItems: "center" }}
               >
-                <Navigation size={16} style={{ transform: "rotate(-90deg)" }} />
-                <span style={{ fontSize: 11 }}>{t.roverMoveLeft}</span>
+                <span style={{ fontSize: 18, lineHeight: 1 }}>←</span>
               </button>
               <button
-                className="button-secondary button-danger"
+                title={t.stopMission}
                 onClick={() => sendCommand("MANUAL_MOVE", { manualVector: { forward: 0, steer: 0 } })}
-                style={{ padding: "12px 8px", display: "flex", flexDirection: "column", alignItems: "center", gap: 4 }}
+                style={{ width: 44, height: 44, borderRadius: "50%", border: 0, background: "#0d0d0e", color: "#ff6b6b", display: "grid", placeItems: "center" }}
               >
-                <Square size={15} />
-                <span style={{ fontSize: 11 }}>{t.stopMission}</span>
+                <Square size={14} />
               </button>
               <button
-                className="button-secondary"
+                title={t.roverMoveRight}
                 onClick={() => sendCommand("MANUAL_MOVE", { manualVector: { forward: 0, steer: 1 } })}
-                style={{ padding: "12px 8px", display: "flex", flexDirection: "column", alignItems: "center", gap: 4 }}
+                style={{ width: 48, height: 48, borderRadius: 12, border: 0, background: "#2a2a2e", color: "#f5f5f5", display: "grid", placeItems: "center" }}
               >
-                <Navigation size={16} style={{ transform: "rotate(90deg)" }} />
-                <span style={{ fontSize: 11 }}>{t.roverMoveRight}</span>
+                <span style={{ fontSize: 18, lineHeight: 1 }}>→</span>
               </button>
 
               <div />
               <button
-                className="button-secondary"
+                title={t.roverMoveReverse}
                 onClick={() => sendCommand("MANUAL_MOVE", { manualVector: { forward: -1, steer: 0 } })}
-                style={{ padding: "12px 8px", display: "flex", flexDirection: "column", alignItems: "center", gap: 4 }}
+                style={{ width: 48, height: 48, borderRadius: 12, border: 0, background: "#2a2a2e", color: "#f5f5f5", display: "grid", placeItems: "center" }}
               >
-                <Navigation size={16} style={{ transform: "rotate(180deg)" }} />
-                <span style={{ fontSize: 11 }}>{t.roverMoveReverse}</span>
+                <span style={{ fontSize: 18, lineHeight: 1 }}>↓</span>
               </button>
               <div />
             </div>
@@ -588,6 +717,7 @@ export default function RoverControlView({ t, onNotify, farmFields }: Props) {
                 label="Camera Pan / Tilt Joystick"
                 size={130}
                 accentColor="#469657"
+                autoCenter={false}
                 onMove={(x, y) => {
                   const pan = Math.round(90 + x * 60);
                   const tilt = Math.round(90 + y * 45);
@@ -626,8 +756,8 @@ export default function RoverControlView({ t, onNotify, farmFields }: Props) {
             </button>
             {diseaseResult && (
               <div style={{ fontSize: 11, background: "#fff", padding: "8px 10px", borderRadius: 10, border: "1px solid #ece4dd" }}>
-                <strong>{diseaseResult.diseaseClass}</strong> · Conf: {Math.round(diseaseResult.confidence * 100)}%
-                {!diseaseResult.modelLoaded && <span style={{ color: "#918a85" }}> (Placeholder)</span>}
+                <strong>{diseaseResult.diseaseClass}</strong>
+                {diseaseResult.modelLoaded && ` · Confidence: ${Math.round(diseaseResult.confidence * 100)}%`}
               </div>
             )}
 

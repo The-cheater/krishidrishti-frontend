@@ -13,6 +13,7 @@ interface Props {
   headingDegrees?: number;
   label?: string;
   checkpoints?: MapCheckpoint[];
+  pathPoints?: MapCheckpoint[];
   onAddCheckpoint?: (cp: MapCheckpoint) => void;
 }
 
@@ -22,6 +23,7 @@ export default function LiveRoverMap({
   headingDegrees = 0,
   label = "PaddyRover",
   checkpoints = [],
+  pathPoints = [],
   onAddCheckpoint,
 }: Props) {
   const safeLat = Number.isFinite(latitude) && latitude !== 0 ? latitude : 8.5241;
@@ -39,6 +41,7 @@ export default function LiveRoverMap({
   }, [onAddCheckpoint]);
 
   const cpJson = JSON.stringify(checkpoints);
+  const pathJson = JSON.stringify(pathPoints);
 
   const html = useMemo(
     () => `<!DOCTYPE html>
@@ -80,13 +83,21 @@ export default function LiveRoverMap({
       }).addTo(map).bindTooltip('CP ' + (idx + 1));
     });
 
+    var pathPts = ${pathJson};
+    if (pathPts.length > 1) {
+      var latlngs = pathPts.filter(function(p){ return p.latitude && p.longitude; }).map(function(p){ return [p.latitude, p.longitude]; });
+      if (latlngs.length > 1) {
+        L.polyline(latlngs, { color: '#2563eb', weight: 4, opacity: 0.85 }).addTo(map);
+      }
+    }
+
     map.on('click', function(e) {
       window.parent.postMessage({ type: 'KRISHIDRISHTI_MAP_CLICK', lat: e.latlng.lat, lng: e.latlng.lng }, '*');
     });
   </script>
 </body>
 </html>`,
-    [safeLat, safeLng, headingDegrees, label, cpJson]
+    [safeLat, safeLng, headingDegrees, label, cpJson, pathJson]
   );
 
   return (
