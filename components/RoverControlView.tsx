@@ -38,6 +38,8 @@ export default function RoverControlView({ t, onNotify, farmFields }: Props) {
   const [checkpoints, setCheckpoints] = useState<MapCheckpoint[]>([]);
   const [pathRecording, setPathRecording] = useState<boolean>(false);
   const [pathReplaying, setPathReplaying] = useState<boolean>(false);
+  const [pathStepCount, setPathStepCount] = useState<number>(0);
+  const [pathNameInput, setPathNameInput] = useState<string>("Field Lane 1");
   const [savedPaths, setSavedPaths] = useState<Array<{ path_id: string; name: string; point_count: number; points: MapCheckpoint[] }>>([]);
   const [selectedPathId, setSelectedPathId] = useState<string>("");
   const [cameraServo, setCameraServo] = useState<number>(90);
@@ -136,6 +138,9 @@ export default function RoverControlView({ t, onNotify, farmFields }: Props) {
             }
             if (typeof json.telemetry?.pathReplaying === "boolean") {
               setPathReplaying(json.telemetry.pathReplaying);
+            }
+            if (typeof json.telemetry?.pathStepCount === "number") {
+              setPathStepCount(json.telemetry.pathStepCount);
             }
           } else if (
             typeof json.telemetry?.latitude === "number" &&
@@ -834,6 +839,166 @@ export default function RoverControlView({ t, onNotify, farmFields }: Props) {
             </div>
           </div>
         </div>
+      </section>
+
+      {/* Dedicated Teach & Repeat — Record & Replay Manual Path / Tasks */}
+      <section className="card card-pad" style={{ marginTop: 16 }}>
+        <div className="card-header">
+          <div>
+            <h2 className="card-title">Teach &amp; Repeat · Saved Rover Paths</h2>
+            <p className="card-subtitle">
+              Record manual movements, servos &amp; soil sampling, then replay the exact task autonomously
+            </p>
+          </div>
+          {pathRecording && (
+            <span className="status-pill" style={{ background: "#ffe8e8", color: "#c92a2a", padding: "6px 10px" }}>
+              ● REC · {pathStepCount} steps
+            </span>
+          )}
+        </div>
+
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center", marginBottom: 12 }}>
+          <input
+            type="text"
+            className="form-control"
+            value={pathNameInput}
+            onChange={(e) => setPathNameInput(e.target.value)}
+            placeholder="Path name (e.g. Lane 1)"
+            style={{ flex: "1 1 180px", maxWidth: 260, padding: "8px 10px", fontSize: 12 }}
+          />
+          {!pathRecording ? (
+            <button
+              className="button-primary"
+              style={{ padding: "9px 14px", fontSize: 12 }}
+              onClick={async () => {
+                const res = await fetch("/api/rover/path", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ action: "start_record" }),
+                });
+                const j = await res.json();
+                if (j.success) {
+                  setPathRecording(true);
+                  setPathStepCount(0);
+                  onNotify("Recording started. Drive & operate the rover manually.");
+                }
+              }}
+            >
+              ● Start Recording
+            </button>
+          ) : (
+            <button
+              className="button-secondary button-danger"
+              style={{ padding: "9px 14px", fontSize: 12 }}
+              onClick={async () => {
+                const res = await fetch("/api/rover/path", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    action: "stop_record",
+                    name: pathNameInput.trim() || `Path ${savedPaths.length + 1}`,
+                  }),
+                });
+                const j = await res.json();
+                setPathRecording(false);
+                if (j.success && j.path) {
+                  setSavedPaths((prev) => [j.path, ...prev]);
+                  setSelectedPathId(j.path.path_id);
+                  onNotify(`Saved "${j.path.name}" (${j.path.point_count} steps).`);
+                }
+              }}
+            >
+              ■ Stop &amp; Save
+            </button>
+          )}
+        </div>
+
+        {savedPaths.length === 0 ? (
+          <div style={{ fontSize: 12, color: "#918a85", background: "#faf7f4", padding: "12px 14px", borderRadius: 12 }}>
+            No saved paths yet. Press <strong>Start Recording</strong>, drive the rover, then press <strong>Stop &amp; Save</strong>.
+          </div>
+        ) : (
+          <div style={{ display: "grid", gap: 8 }}>
+            {savedPaths.map((p) => (
+              <div
+                key={p.path_id}
+                style={{
+                  display: "flex",
+                  flexWrap: "wrap",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: 8,
+                  background: selectedPathId === p.path_id ? "#fff5f2" : "#faf7f4",
+                  border: selectedPathId === p.path_id ? "1px solid #ffb8aa" : "1px solid #ece4dd",
+                  padding: "10px 12px",
+                  borderRadius: 12,
+                }}
+              >
+                <div style={{ cursor: "pointer" }} onClick={() => setSelectedPathId(p.path_id)}>
+                  <strong style={{ fontSize: 13, color: "#35312d" }}>{p.name}</strong>
+                  <div style={{ fontSize: 11, color: "#918a85" }}>{p.point_count} recorded steps</div>
+                </div>
+                <div style={{ display: "flex", gap: 6 }}>
+                  {!pathReplaying ? (
+                    <button
+                      className="button-primary"
+                      style={{ padding: "7px 12px", fontSize: 11 }}
+                      onClick={async () => {
+                        setSelectedPathId(p.path_id);
+                        const res = await fetch("/api/rover/path", {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({ action: "replay", path_id: p.path_id }),
+                        });
+                        const j = await res.json();
+                        if (j.success) {
+                          setPathReplaying(true);
+                          onNotify(`Replaying "${p.name}" autonomously.`);
+                        }
+                      }}
+                    >
+                      ▶ Replay
+                    </button>
+                  ) : (
+                    <button
+                      className="button-secondary button-danger"
+                      style={{ padding: "7px 12px", fontSize: 11 }}
+                      onClick={async () => {
+                        await fetch("/api/rover/path", {
+                          method: "POST",
+                          headers: { "Content-Type": "application/json" },
+                          body: JSON.stringify({ action: "stop_replay" }),
+                        });
+                        setPathReplaying(false);
+                        onNotify("Stopped replay.");
+                      }}
+                    >
+                      ■ Stop
+                    </button>
+                  )}
+                  <button
+                    className="button-secondary"
+                    style={{ padding: "7px 10px", fontSize: 11 }}
+                    onClick={async () => {
+                      const res = await fetch("/api/rover/path", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ action: "delete", path_id: p.path_id }),
+                      });
+                      const j = await res.json();
+                      if (j.success) {
+                        setSavedPaths((prev) => prev.filter((item) => item.path_id !== p.path_id));
+                        onNotify(`Deleted "${p.name}".`);
+                      }
+                    }}
+                  >
+                    Delete
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </section>
 
       {/* Live NPK Soil Sensor & Irrigation / Nutrient Requirements */}

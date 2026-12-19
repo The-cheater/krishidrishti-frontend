@@ -29,6 +29,18 @@ export async function POST(req: Request) {
   const body = await req.json().catch(() => ({}));
   const action = String(body.action || "");
 
+  if (action === "delete" && body.path_id) {
+    try {
+      const res = await fetch(`${base}/api/v1/path/${encodeURIComponent(String(body.path_id))}`, {
+        method: "DELETE",
+      });
+      const data = await res.json().catch(() => ({}));
+      return NextResponse.json({ success: res.ok, ...data }, { status: res.ok ? 200 : 502 });
+    } catch {
+      return NextResponse.json({ success: false, error: "Rover offline" }, { status: 503 });
+    }
+  }
+
   const endpointMap: Record<string, string> = {
     start_record: "/api/v1/path/record/start",
     stop_record: "/api/v1/path/record/stop",
